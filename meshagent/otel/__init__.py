@@ -5,18 +5,21 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
 
 from opentelemetry import metrics
+from opentelemetry.instrumentation.logging.handler import LoggingHandler
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
-from opentelemetry.sdk._logs.export import ConsoleLogExporter
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import (
     PeriodicExportingMetricReader,
     ConsoleMetricExporter,
 )
 from opentelemetry.sdk.metrics.view import DropAggregation, View
-from opentelemetry import _logs
-from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
-from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+from opentelemetry import logs
+from opentelemetry.sdk.logs import LoggerProvider
+from opentelemetry.sdk.logs.export import (
+    BatchLogRecordProcessor,
+    ConsoleLogRecordExporter,
+)
+from opentelemetry.exporter.otlp.proto.http.log_exporter import OTLPLogExporter
 from opentelemetry.sdk.metrics.export import AggregationTemporality
 from opentelemetry.sdk.metrics import Counter, Histogram
 import logging
@@ -92,7 +95,7 @@ def otel_config(*, level=logging.INFO, service_name: str = "meshagent-service"):
                 endpoint=otel_logs_endpoint,
             )
             logger_provider = LoggerProvider(resource=resource)
-            _logs.set_logger_provider(logger_provider)
+            logs.set_logger_provider(logger_provider)
 
             logger_provider.add_log_record_processor(
                 BatchLogRecordProcessor(logs_exporter)
@@ -100,7 +103,7 @@ def otel_config(*, level=logging.INFO, service_name: str = "meshagent-service"):
 
             if add_console_exporters:
                 logger_provider.add_log_record_processor(
-                    BatchLogRecordProcessor(ConsoleLogExporter())
+                    BatchLogRecordProcessor(ConsoleLogRecordExporter())
                 )
 
         if otel_traces_endpoint is not None:
@@ -141,7 +144,9 @@ def otel_config(*, level=logging.INFO, service_name: str = "meshagent-service"):
             metrics.set_meter_provider(meter_provider)
 
     if logger_provider is not None:
-        logging_handler = LoggingHandler(level=level, logger_provider=logger_provider)
+        logging_handler = LoggingHandler(
+            level=level, logger_provider=logger_provider, log_code_attributes=True
+        )
         root = logging.getLogger()
         root.setLevel(level)
         root.addHandler(logging_handler)
